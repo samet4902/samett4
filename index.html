@@ -1,0 +1,570 @@
+<!-- ═══════════════════════════════════════
+     OYNANABILIR MINI OYUN
+═══════════════════════════════════════ -->
+<section id="minigame" style="padding:80px 0; background: rgba(4,6,15,0.95);">
+  <div class="container">
+    <h2 class="section-title">Hemen Oyna</h2>
+    <p class="section-sub">Gerçek oyunun tadını çıkar — kaç şerit değiştirirsin?</p>
+
+    <div style="display:flex; flex-direction:column; align-items:center; gap:20px;">
+
+      <!-- HUD -->
+      <div style="display:flex; gap:32px; align-items:center; flex-wrap:wrap; justify-content:center;">
+        <div style="text-align:center;">
+          <div id="mg-score" style="font-size:2rem; font-weight:900; background:linear-gradient(135deg,#00f5ff,#7b00ff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;">0</div>
+          <div style="font-size:0.75rem; color:#7aa0cc; text-transform:uppercase; letter-spacing:0.1em;">Skor</div>
+        </div>
+        <div style="text-align:center;">
+          <div id="mg-combo" style="font-size:2rem; font-weight:900; color:#00f5ff;">x1</div>
+          <div style="font-size:0.75rem; color:#7aa0cc; text-transform:uppercase; letter-spacing:0.1em;">Combo</div>
+        </div>
+        <div style="text-align:center;">
+          <div id="mg-dist" style="font-size:2rem; font-weight:900; color:#ff00aa;">0m</div>
+          <div style="font-size:0.75rem; color:#7aa0cc; text-transform:uppercase; letter-spacing:0.1em;">Mesafe</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span id="mg-hp1" style="font-size:1.6rem;">❤️</span>
+          <span id="mg-hp2" style="font-size:1.6rem;">❤️</span>
+          <span id="mg-hp3" style="font-size:1.6rem;">❤️</span>
+        </div>
+      </div>
+
+      <!-- CANVAS -->
+      <div style="position:relative; border-radius:16px; overflow:hidden; border:1px solid rgba(0,245,255,0.2); box-shadow:0 0 60px rgba(0,245,255,0.1);">
+        <canvas id="riftCanvas" width="480" height="320"
+          style="display:block; background:#04060f; max-width:100%;"></canvas>
+
+        <!-- Overlay: Başlat -->
+        <div id="mg-overlay" style="
+          position:absolute; inset:0;
+          background:rgba(4,6,15,0.92);
+          display:flex; flex-direction:column;
+          align-items:center; justify-content:center;
+          gap:16px; border-radius:16px;">
+          <div style="font-size:3rem;">🌌</div>
+          <div style="font-size:1.4rem; font-weight:800; color:#fff;">Nova Rift Mini</div>
+          <div style="font-size:0.85rem; color:#7aa0cc; text-align:center; max-width:280px; line-height:1.6;">
+            ← → tuşları veya dokunarak şerit değiştir<br>
+            Engellere çarpma, Echo topla!
+          </div>
+          <button onclick="startMiniGame()" style="
+            padding:12px 32px;
+            background:linear-gradient(135deg,#00f5ff,#7b00ff);
+            border:none; border-radius:10px;
+            color:#fff; font-size:1rem; font-weight:700;
+            cursor:pointer; transition:transform 0.2s;">
+            ▶ Başlat
+          </button>
+        </div>
+
+        <!-- Overlay: Game Over -->
+        <div id="mg-gameover" style="
+          position:absolute; inset:0;
+          background:rgba(4,6,15,0.94);
+          display:none; flex-direction:column;
+          align-items:center; justify-content:center;
+          gap:14px; border-radius:16px;">
+          <div style="font-size:2.5rem;">💥</div>
+          <div style="font-size:1.4rem; font-weight:800; color:#ff3355;">BOYUT ÇÖKTÜ</div>
+          <div id="mg-final" style="font-size:0.9rem; color:#7aa0cc; text-align:center; line-height:1.8;"></div>
+          <button onclick="startMiniGame()" style="
+            padding:12px 28px;
+            background:linear-gradient(135deg,#ff00aa,#7b00ff);
+            border:none; border-radius:10px;
+            color:#fff; font-size:0.95rem; font-weight:700;
+            cursor:pointer;">
+            🔄 Tekrar
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontroller -->
+      <div style="display:flex; gap:12px;">
+        <button onclick="mgInput('left')" style="
+          width:60px; height:60px; border-radius:12px;
+          background:rgba(0,245,255,0.1); border:1px solid rgba(0,245,255,0.3);
+          color:#00f5ff; font-size:1.4rem; cursor:pointer; transition:all 0.15s;"
+          onmousedown="this.style.transform='scale(0.9)'"
+          onmouseup="this.style.transform=''"
+          ontouchstart="mgInput('left'); this.style.transform='scale(0.9)'"
+          ontouchend="this.style.transform=''">◀</button>
+        <button onclick="mgInput('right')" style="
+          width:60px; height:60px; border-radius:12px;
+          background:rgba(0,245,255,0.1); border:1px solid rgba(0,245,255,0.3);
+          color:#00f5ff; font-size:1.4rem; cursor:pointer; transition:all 0.15s;"
+          onmousedown="this.style.transform='scale(0.9)'"
+          onmouseup="this.style.transform=''"
+          ontouchstart="mgInput('right'); this.style.transform='scale(0.9)'"
+          ontouchend="this.style.transform=''">▶</button>
+      </div>
+
+      <div style="font-size:0.78rem; color:#445566;">
+        Klavye: ← → &nbsp;|&nbsp; Mobil: Butona bas veya ekrana kaydır
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ═══════════════════════════════════════
+// NOVA RIFT MINI GAME
+// ═══════════════════════════════════════
+const canvas  = document.getElementById('riftCanvas');
+const ctx     = canvas.getContext('2d');
+
+const W = canvas.width;
+const H = canvas.height;
+
+const LANES     = 3;
+const LANE_W    = W / LANES;
+const PLAYER_Y  = H - 70;
+const PLAYER_W  = 36;
+const PLAYER_H  = 44;
+
+let game = null;
+
+function startMiniGame() {
+  document.getElementById('mg-overlay').style.display   = 'none';
+  document.getElementById('mg-gameover').style.display  = 'none';
+
+  if (game && game.raf) cancelAnimationFrame(game.raf);
+
+  game = {
+    lane: 1,           // 0,1,2
+    targetX: laneX(1),
+    x: laneX(1),
+    hp: 3,
+    score: 0,
+    combo: 1,
+    comboTimer: 0,
+    dist: 0,
+    speed: 3,
+    obstacles: [],
+    echoes: [],
+    particles: [],
+    stars: buildStars(),
+    bgOffset: 0,
+    lastObs: 0,
+    lastEcho: 0,
+    frame: 0,
+    alive: true,
+    invincible: 0,
+    riftLines: buildRiftLines(),
+    raf: null,
+  };
+
+  loop();
+}
+
+// ── Helpers ──────────────────────────
+function laneX(lane) { return LANE_W * lane + LANE_W / 2; }
+
+function buildStars() {
+  return Array.from({length: 60}, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.2 + 0.3,
+    speed: Math.random() * 1.5 + 0.5,
+    alpha: Math.random(),
+  }));
+}
+
+function buildRiftLines() {
+  return Array.from({length: 12}, (_, i) => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    len: Math.random() * 40 + 10,
+    alpha: Math.random() * 0.4 + 0.1,
+    speed: Math.random() * 2 + 1,
+  }));
+}
+
+// ── Input ─────────────────────────────
+function mgInput(dir) {
+  if (!game || !game.alive) return;
+  if (dir === 'left'  && game.lane > 0) { game.lane--; game.targetX = laneX(game.lane); addCombo(); }
+  if (dir === 'right' && game.lane < 2) { game.lane++; game.targetX = laneX(game.lane); addCombo(); }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft')  mgInput('left');
+  if (e.key === 'ArrowRight') mgInput('right');
+});
+
+// Swipe
+let touchStartX = 0;
+canvas.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, {passive:true});
+canvas.addEventListener('touchend',   e => {
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 30) mgInput(dx < 0 ? 'left' : 'right');
+}, {passive:true});
+
+// ── Combo ─────────────────────────────
+function addCombo() {
+  if (!game) return;
+  game.combo = Math.min(game.combo + 1, 10);
+  game.comboTimer = 180;
+  document.getElementById('mg-combo').textContent = 'x' + game.combo;
+  document.getElementById('mg-combo').style.color = game.combo >= 5 ? '#ffd700' : '#00f5ff';
+}
+
+// ── Spawn ─────────────────────────────
+function spawnObstacle() {
+  // Always leave at least 1 lane open
+  const blocked = [];
+  const count = game.speed > 6 ? 2 : 1;
+  const lanes = [0,1,2];
+  for (let i = 0; i < count; i++) {
+    if (lanes.length <= 1) break;
+    const idx = Math.floor(Math.random() * lanes.length);
+    blocked.push(lanes.splice(idx, 1)[0]);
+  }
+  blocked.forEach(lane => {
+    game.obstacles.push({
+      x: laneX(lane),
+      y: -30,
+      lane,
+      w: 40, h: 28,
+      type: Math.random() < 0.3 ? 'spike' : 'block',
+      color: `hsl(${Math.random()*40+0},100%,55%)`,
+    });
+  });
+}
+
+function spawnEcho() {
+  const lane = Math.floor(Math.random() * 3);
+  game.echoes.push({ x: laneX(lane), y: -20, lane, r: 10, angle: 0 });
+}
+
+// ── Particles ─────────────────────────
+function burst(x, y, color, count=8) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    const speed = Math.random() * 3 + 1;
+    game.particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      r: Math.random() * 3 + 1,
+      alpha: 1,
+      color,
+      life: Math.random() * 20 + 15,
+    });
+  }
+}
+
+// ── Draw ──────────────────────────────
+function draw() {
+  const g = game;
+
+  // BG
+  ctx.fillStyle = '#04060f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  g.stars.forEach(s => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fillStyle = `rgba(255,255,255,${0.3 + Math.sin(g.frame * 0.05 + s.x) * 0.2})`;
+    ctx.fill();
+  });
+
+  // Rift lines (dimensional tears)
+  g.riftLines.forEach(l => {
+    ctx.save();
+    ctx.strokeStyle = `rgba(0,245,255,${l.alpha})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(l.x + 2, l.y + l.len);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Lane dividers
+  for (let i = 1; i < LANES; i++) {
+    ctx.save();
+    ctx.setLineDash([8, 12]);
+    ctx.strokeStyle = 'rgba(0,245,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(LANE_W * i, 0);
+    ctx.lineTo(LANE_W * i, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Ground line
+  ctx.strokeStyle = 'rgba(0,245,255,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, H - 40);
+  ctx.lineTo(W, H - 40);
+  ctx.stroke();
+
+  // Echoes
+  g.echoes.forEach(e => {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.rotate(e.angle);
+
+    // Glow
+    const grad = ctx.createRadialGradient(0,0,0, 0,0,e.r*2.5);
+    grad.addColorStop(0, 'rgba(0,245,255,0.6)');
+    grad.addColorStop(1, 'rgba(0,245,255,0)');
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r*2.5, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Core
+    ctx.beginPath();
+    ctx.arc(0, 0, e.r, 0, Math.PI*2);
+    ctx.fillStyle = '#00f5ff';
+    ctx.fill();
+
+    // Diamond shape
+    ctx.beginPath();
+    ctx.moveTo(0, -e.r*1.4);
+    ctx.lineTo(e.r*0.8, 0);
+    ctx.lineTo(0, e.r*1.4);
+    ctx.lineTo(-e.r*0.8, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Obstacles
+  g.obstacles.forEach(o => {
+    ctx.save();
+    ctx.shadowColor = o.color;
+    ctx.shadowBlur  = 12;
+
+    if (o.type === 'spike') {
+      ctx.fillStyle = o.color;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y - o.h/2);
+      ctx.lineTo(o.x + o.w/2, o.y + o.h/2);
+      ctx.lineTo(o.x - o.w/2, o.y + o.h/2);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const rx = o.x - o.w/2, ry = o.y - o.h/2;
+      ctx.fillStyle = o.color;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, o.w, o.h, 6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  // Player
+  const px = g.x;
+  const py = PLAYER_Y;
+  const inv = g.invincible > 0 && Math.floor(g.frame / 4) % 2 === 0;
+
+  if (!inv) {
+    ctx.save();
+
+    // Body glow
+    ctx.shadowColor = '#00f5ff';
+    ctx.shadowBlur  = 20;
+
+    // Body
+    const bodyGrad = ctx.createLinearGradient(px - PLAYER_W/2, py, px + PLAYER_W/2, py + PLAYER_H);
+    bodyGrad.addColorStop(0, '#00f5ff');
+    bodyGrad.addColorStop(1, '#7b00ff');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(px - PLAYER_W/2, py - PLAYER_H/2, PLAYER_W, PLAYER_H, 8);
+    ctx.fill();
+
+    // Visor
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath();
+    ctx.ellipse(px, py - 6, 8, 5, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Trail
+    for (let i = 1; i <= 5; i++) {
+      ctx.beginPath();
+      ctx.arc(px, py + PLAYER_H/2 + i*6, 3 - i*0.4, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(0,245,255,${0.4 - i*0.07})`;
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // Particles
+  g.particles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fillStyle = p.color.replace(')', `,${p.alpha})`).replace('rgb', 'rgba');
+    ctx.fill();
+  });
+
+  // Resonance mode indicator (combo >= 5)
+  if (g.combo >= 5) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,215,0,${0.3 + Math.sin(g.frame*0.15)*0.2})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px - PLAYER_W/2 - 6, py - PLAYER_H/2 - 6, PLAYER_W + 12, PLAYER_H + 12, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Score overlay (top bar)
+  ctx.fillStyle = 'rgba(4,6,15,0.7)';
+  ctx.fillRect(0, 0, W, 36);
+  ctx.fillStyle = '#00f5ff';
+  ctx.font = 'bold 13px system-ui';
+  ctx.textAlign = 'left';
+  ctx.fillText('⬡ ' + g.score, 12, 22);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = g.combo >= 5 ? '#ffd700' : '#7aa0cc';
+  ctx.fillText('x' + g.combo + ' COMBO', W/2, 22);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ff00aa';
+  ctx.fillText(Math.floor(g.dist) + 'm', W - 12, 22);
+  ctx.textAlign = 'left';
+}
+
+// ── Update ────────────────────────────
+function update() {
+  const g = game;
+  g.frame++;
+  g.dist    += g.speed * 0.05;
+  g.bgOffset = (g.bgOffset + g.speed * 0.5) % H;
+
+  // Accelerate
+  if (g.frame % 300 === 0) g.speed = Math.min(g.speed + 0.4, 12);
+
+  // Smooth lane shift
+  g.x += (g.targetX - g.x) * 0.18;
+
+  // Stars scroll
+  g.stars.forEach(s => {
+    s.y += s.speed * (g.speed / 4);
+    if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+  });
+
+  // Rift lines scroll
+  g.riftLines.forEach(l => {
+    l.y += l.speed * (g.speed / 3);
+    if (l.y > H + 50) { l.y = -50; l.x = Math.random() * W; l.alpha = Math.random() * 0.3 + 0.1; }
+  });
+
+  // Spawn obstacles
+  const obsInterval = Math.max(40, 90 - g.speed * 5);
+  if (g.frame - g.lastObs > obsInterval) {
+    spawnObstacle();
+    g.lastObs = g.frame;
+  }
+
+  // Spawn echoes
+  if (g.frame - g.lastEcho > 80) {
+    spawnEcho();
+    g.lastEcho = g.frame;
+  }
+
+  // Move obstacles
+  g.obstacles.forEach(o => { o.y += g.speed + 1; });
+  g.obstacles = g.obstacles.filter(o => o.y < H + 40);
+
+  // Move echoes
+  g.echoes.forEach(e => { e.y += g.speed + 0.5; e.angle += 0.05; });
+  g.echoes = g.echoes.filter(e => e.y < H + 30);
+
+  // Particles
+  g.particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.alpha -= 0.04;
+    p.life--;
+  });
+  g.particles = g.particles.filter(p => p.life > 0 && p.alpha > 0);
+
+  // Combo decay
+  if (g.comboTimer > 0) {
+    g.comboTimer--;
+  } else if (g.combo > 1) {
+    g.combo = Math.max(1, g.combo - 1);
+    document.getElementById('mg-combo').textContent = 'x' + g.combo;
+    if (g.combo < 5) document.getElementById('mg-combo').style.color = '#00f5ff';
+  }
+
+  // Invincibility
+  if (g.invincible > 0) g.invincible--;
+
+  // Collision — obstacles
+  if (g.invincible === 0) {
+    g.obstacles.forEach(o => {
+      const dx = Math.abs(g.x - o.x);
+      const dy = Math.abs(PLAYER_Y - o.y);
+      if (dx < (PLAYER_W/2 + o.w/2 - 8) && dy < (PLAYER_H/2 + o.h/2 - 8)) {
+        g.hp--;
+        g.combo = 1;
+        g.comboTimer = 0;
+        g.invincible = 90;
+        burst(g.x, PLAYER_Y, 'rgb(255,51,85)', 10);
+        updateHPUI();
+        document.getElementById('mg-combo').textContent = 'x1';
+        document.getElementById('mg-combo').style.color = '#00f5ff';
+
+        if (g.hp <= 0) {
+          g.alive = false;
+          gameOver();
+        }
+      }
+    });
+  }
+
+  // Collision — echoes
+  g.echoes = g.echoes.filter(e => {
+    const dx = Math.abs(g.x - e.x);
+    const dy = Math.abs(PLAYER_Y - e.y);
+    if (dx < 30 && dy < 30) {
+      const gain = 50 * g.combo;
+      g.score += gain;
+      burst(e.x, e.y, 'rgb(0,245,255)', 12);
+      addCombo();
+      document.getElementById('mg-score').textContent = g.score;
+      return false;
+    }
+    return true;
+  });
+
+  // Update UI
+  document.getElementById('mg-dist').textContent  = Math.floor(g.dist) + 'm';
+}
+
+function updateHPUI() {
+  const hp = game.hp;
+  ['mg-hp1','mg-hp2','mg-hp3'].forEach((id, i) => {
+    document.getElementById(id).textContent = i < hp ? '❤️' : '🖤';
+  });
+}
+
+function gameOver() {
+  const go = document.getElementById('mg-gameover');
+  document.getElementById('mg-final').innerHTML =
+    `Skor: <b style="color:#00f5ff">${game.score}</b><br>` +
+    `Mesafe: <b style="color:#ff00aa">${Math.floor(game.dist)}m</b><br>` +
+    `Max Combo: <b style="color:#ffd700">x${game.combo}</b>`;
+  go.style.display = 'flex';
+}
+
+function loop() {
+  if (!game.alive) return;
+  update();
+  draw();
+  game.raf = requestAnimationFrame(loop);
+}
+  </script>
